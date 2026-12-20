@@ -14,8 +14,19 @@ permissions:
 
 jobs:
   push:
+    # The repo serves stable releases only. A nightly's version (0.16.15-nightly.…) sorts above its stable
+    # release (0.16.15) for apt and dnf, so a pushed nightly would replace the stable install.
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     steps:
+      - name: Refuse a pre-release tag
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          case "$TAG" in
+            *-*) echo "::error::$TAG is a pre-release; the Cloudsmith repo holds stable releases only."; exit 1 ;;
+          esac
+
       - uses: cloudsmith-io/cloudsmith-cli-action@ad73fafb92e3e29a5166c529464c2df7658a608e # v3.1.0
         with:
           api-key: ${{ secrets.CLOUDSMITH_API_KEY }}
